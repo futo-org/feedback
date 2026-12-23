@@ -1,0 +1,5 @@
+- match: '{__name__=~".+"}'
+  interval: 1m
+  staleness_interval: 5m
+  flush_on_shutdown: true
+  outputs: [sum_samples]

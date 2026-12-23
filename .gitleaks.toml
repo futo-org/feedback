@@ -1,0 +1,15 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "feedback-api-key"
+description = "API key of the feedback service"
+regex = '''fbk_[A-Za-z0-9_-]{43}'''
+keywords = ["fbk_"]
+
+[[rules]]
+id = "postgres-address-with-password"
+description = "Postgres address with a password in it"
+regex = '''postgres(?:ql)?://[^\s:/@'"]+:([^\s@'"$<{][^\s@'"]*)@'''
+entropy = 3
+keywords = ["postgres://", "postgresql://"]

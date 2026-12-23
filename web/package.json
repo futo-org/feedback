@@ -1,0 +1,42 @@
+{
+  "name": "feedback-web",
+  "private": true,
+  "version": "0.0.1",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "scripts": {
+    "start": "vite dev",
+    "build": "svelte-kit sync && vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "sync": "svelte-kit sync",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^4.0.0",
+    "@sveltejs/kit": "^3.0.0",
+    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "@tailwindcss/vite": "^4.2.2",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^26.6.12",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "svelte": "^5.57.1",
+    "svelte-check": "^4.7.5",
+    "tailwindcss": "^4.2.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "^8.0.12",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@futo-org/feedback-sdk": "workspace:*",
+    "@immich/ui": "^0.96.0",
+    "@mdi/js": "^7.4.47",
+    "@tanstack/svelte-query": "^6.3.2",
+    "luxon": "^3.7.2",
+    "zod": "^4.6.7"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*",
+    "#test/*": "./src/test/*"
+  }
+}

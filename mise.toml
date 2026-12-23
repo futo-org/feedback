@@ -1,0 +1,61 @@
+[tools]
+node = "26.15.0"
+"1password-cli" = "2.44.0"
+pnpm = "12.29.0"
+opentofu = "1.12.6"
+terragrunt = "1.1.6"
+k6 = "2.4.0"
+
+[env]
+TF_VAR_dist_dir = "{{config_root}}/dist"
+TF_VAR_web_build_dir = "{{config_root}}/web/build"
+TF_VAR_migrations_dir = "{{config_root}}/server/migrations"
+TF_VAR_seed_dir = "{{config_root}}/dist/seed"
+OP_ACCOUNT = "immich.1password.com"
+WRANGLER_HIDE_BANNER = "true"
+
+[tasks.tg]
+run = "op run '--env-file={{config_root}}/deployment/.env' -- terragrunt"
+description = "Terragrunt with the credentials deployment/.env names in 1Password"
+dir = "{{cwd}}"
+
+[tasks."tg:fmt"]
+run = "terragrunt hcl format"
+description = "Format terragrunt files"
+
+[tasks.tf]
+run = "mise run tg run --all"
+description = "Wrapper for terragrunt run-all"
+dir = "{{cwd}}"
+
+[tasks."tf:fmt"]
+run = "tofu fmt -recursive deployment/"
+description = "Format terraform files"
+
+[tasks."tf:init"]
+run = "mise run tf init -- -reconfigure"
+dir = "{{cwd}}"
+
+[tasks."tf:plan"]
+run = "mise run tf plan"
+dir = "{{cwd}}"
+
+[tasks."tf:apply"]
+run = "mise run tf apply"
+dir = "{{cwd}}"
+
+[tasks."tf:destroy"]
+run = "mise run tf destroy"
+dir = "{{cwd}}"
+
+[tasks."tf:check-locks"]
+run = "{{config_root}}/deployment/scripts/check-lock-files.sh"
+description = "Ensure every Terraform module has a committed .terraform.lock.hcl"
+
+[tasks.stage]
+run = "{{config_root}}/deployment/scripts/local-stage.sh"
+description = "Plan, apply or destroy a private stage: mise run stage <plan|apply|destroy|output> <name>"
+
+[settings]
+lockfile = true
+lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64", "macos-x64"]

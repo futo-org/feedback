@@ -1,0 +1,15 @@
+apiVersion: 1
+
+datasources:
+  - name: VictoriaMetrics Fleet
+    uid: VictoriaMetricsFleet
+    type: prometheus
+    access: proxy
+    url: http://victoria-metrics:8428/prometheus
+    jsonData:
+      timeout: 120
+  - name: VictoriaTraces
+    uid: VictoriaTraces
+    type: jaeger
+    access: proxy
+    url: http://victoria-traces:10428/select/jaeger

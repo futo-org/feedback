@@ -1,0 +1,18 @@
+users:
+  - bearer_token: feedback-local-token
+    url_map:
+      - src_paths: ['/insert/0/.*']
+        url_prefix: http://victoria-metrics:8428
+        drop_src_path_prefix_parts: 2
+      - src_paths:
+          - /serverless/insert/influx/write
+          - /serverless/insert/api/v1/import/prometheus
+          - /serverless/insert/api/v1/write
+        url_prefix: http://vmagent-serverless:8429
+        drop_src_path_prefix_parts: 2
+      - src_paths: ['/traces/insert/opentelemetry/.*', '/traces/select/.*']
+        url_prefix: http://victoria-traces:10428
+        drop_src_path_prefix_parts: 1
+      - src_paths: ['/select/0/.*']
+        url_prefix: http://victoria-metrics:8428
+        drop_src_path_prefix_parts: 2

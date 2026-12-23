@@ -1,0 +1,216 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Full SHA of an earlier commit on main to redeploy to dev and prod. Empty deploys main'
+        required: false
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  TG_NON_INTERACTIVE: 'true'
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: ${{ inputs.commit && '0' || '1' }}
+          persist-credentials: false
+
+      - name: Check the commit is on main
+        if: ${{ inputs.commit }}
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$(git rev-parse HEAD) is not on main, only commits that were merged can be redeployed"
+            exit 1
+          fi
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      - name: Run pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Upload build output
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-output
+          path: |
+            dist
+            web/build
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    name: Test
+    uses: $/.github/workflows/test.yml
+
+  deploy-dev:
+    name: Deploy (dev)
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    needs: [build, test]
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: feedback-dev-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'main' }}
+      cancel-in-progress: false
+    env:
+      ENVIRONMENT: dev
+      TF_VAR_stage: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || '' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get build artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: 'build-output'
+          path: '${{ runner.temp }}/build-output'
+
+      - name: Move the build output into the checkout
+        env:
+          BUILD_OUTPUT: ${{ runner.temp }}/build-output
+        run: |
+          mv --no-target-directory "${BUILD_OUTPUT}/dist" dist
+          mv --no-target-directory "${BUILD_OUTPUT}/web/build" web/build
+
+      - name: Check the PR is still open
+        id: pr
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          state=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .state)
+          echo "state=${state}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Mise
+        if: ${{ github.event_name != 'pull_request' || steps.pr.outputs.state == 'open' }}
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      - name: Deploy All
+        if: ${{ github.event_name != 'pull_request' || steps.pr.outputs.state == 'open' }}
+        working-directory: ${{ github.workspace }}/deployment
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_TF_DEV_ENV }}
+        run: mise run tf:apply
+
+      - name: Read the URL
+        id: stage
+        if: ${{ github.event_name != 'pull_request' || steps.pr.outputs.state == 'open' }}
+        working-directory: ${{ github.workspace }}/deployment/modules/cloudflare/workers/feedback
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_TF_DEV_ENV }}
+        run: |
+          url=$(mise run tg output -raw url)
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+      - name: Comment preview URL
+        if: ${{ github.event_name == 'pull_request' && steps.pr.outputs.state == 'open' }}
+        uses: immich-app/devtools/actions/sticky-comment@0135acd12ad9f3369b94a2aa3c0ae8c835a4e926 # sticky-comment-action-v1.0.0
+        with:
+          id: preview-urls
+          body: |
+            <!-- preview-urls -->
+            ### Preview Deployments ([${{ github.event.pull_request.head.sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha }}))
+
+            | Worker | Preview URL |
+            |--------|-------------|
+            | feedback | [${{ steps.stage.outputs.url }}](${{ steps.stage.outputs.url }}) |
+
+            It starts with sample data and keeps what is sent to it until this pull request closes.
+          token: ${{ github.token }}
+
+      - name: Smoke test
+        if: ${{ github.event_name != 'pull_request' || steps.pr.outputs.state == 'open' }}
+        env:
+          URL: ${{ steps.stage.outputs.url }}
+          SMOKE_TEST_RETRIES: ${{ github.event_name == 'pull_request' && '30' || '5' }}
+        run: ./deployment/scripts/smoke-test.sh "$URL"
+
+  deploy-prod:
+    name: Deploy (prod)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [build, test, deploy-dev]
+    environment: prod
+    env:
+      ENVIRONMENT: prod
+      TF_VAR_stage: ''
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get build artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: 'build-output'
+          path: '${{ runner.temp }}/build-output'
+
+      - name: Move the build output into the checkout
+        env:
+          BUILD_OUTPUT: ${{ runner.temp }}/build-output
+        run: |
+          mv --no-target-directory "${BUILD_OUTPUT}/dist" dist
+          mv --no-target-directory "${BUILD_OUTPUT}/web/build" web/build
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      - name: Deploy All
+        working-directory: ${{ github.workspace }}/deployment
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_TF_PROD_ENV }}
+        run: mise run tf:apply
+
+      - name: Read the URL
+        id: stage
+        working-directory: ${{ github.workspace }}/deployment/modules/cloudflare/workers/feedback
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_TF_PROD_ENV }}
+        run: |
+          url=$(mise run tg output -raw url)
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test
+        id: smoke
+        env:
+          URL: ${{ steps.stage.outputs.url }}
+        run: ./deployment/scripts/smoke-test.sh "$URL"
+
+      - name: Explain the failed release
+        if: ${{ failure() && steps.smoke.outcome == 'failure' }}
+        env:
+          URL: ${{ steps.stage.outputs.url }}
+          PREVIOUS_COMMIT: ${{ github.event.before }}
+        run: ./deployment/scripts/explain-failed-release.sh "$URL" "$PREVIOUS_COMMIT"

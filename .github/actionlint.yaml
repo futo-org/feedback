@@ -1,0 +1,4 @@
+paths:
+  .github/workflows/build.yml:
+    ignore:
+      - 'reusable workflow call "\$/\.github/workflows/test\.yml"'

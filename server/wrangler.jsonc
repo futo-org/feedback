@@ -1,0 +1,94 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "feedback",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/build",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/v1/*", "/health"],
+  },
+  "observability": {
+    "enabled": true,
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "feedback",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ATTACHMENTS",
+      "bucket_name": "feedback-attachments",
+    },
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "INTAKE_QUEUE",
+        "queue": "feedback-intake",
+      },
+    ],
+    "consumers": [
+      {
+        "queue": "feedback-intake",
+        "max_batch_size": 100,
+        "max_batch_timeout": 1,
+        "max_retries": 5,
+        "max_concurrency": 1,
+        "retry_delay": 30,
+        "dead_letter_queue": "feedback-intake-dead-letter",
+      },
+      {
+        "queue": "feedback-intake-dead-letter",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1,
+        "max_retries": 96,
+        "max_concurrency": 1,
+        "retry_delay": 3600,
+      },
+    ],
+  },
+  "ratelimits": [
+    {
+      "name": "SUBMIT_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 5,
+        "period": 60,
+      },
+    },
+    {
+      "name": "SIGN_IN_RATE_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 20,
+        "period": 60,
+      },
+    },
+    {
+      "name": "API_KEY_RATE_LIMITER",
+      "namespace_id": "1003",
+      "simple": {
+        "limit": 120,
+        "period": 60,
+      },
+    },
+  ],
+  "vars": {
+    "ENVIRONMENT": "development",
+    "DEAD_LETTER_QUEUE": "feedback-intake-dead-letter",
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA",
+    "OIDC_ISSUER": "http://localhost:9180/staff",
+    "OIDC_CLIENT_ID": "feedback",
+    "OIDC_CLIENT_SECRET": "feedback-local-secret",
+  },
+}

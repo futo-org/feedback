@@ -1,0 +1,414 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanaalertrulegroup_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: feedback
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderRef: feedback
+  interval: 1m
+  rules:
+    - uid: feedback-heartbeat
+      title: Feedback cron stopped reporting
+      condition: B
+      for: 5m
+      labels:
+        project: feedback
+        severity: critical
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '1'
+        summary: >-
+          The feedback Worker has not reported its 5-minute heartbeat for over 15 minutes.
+        description: >-
+          No feedback_heartbeat sample in 15 minutes. Check first whether https://feedback.futo.tech/health answers
+          (production; staging o11y watches dev). If it answers, the cron trigger stopped or O11Y_GATEWAY_URL and
+          O11Y_TOKEN no longer reach vmauth: look at the cron events and the "o11y:" log lines of the Worker in the
+          Cloudflare dashboard. If the push is what broke, no other feedback alert can fire until it is back.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              absent_over_time(feedback_heartbeat{project="feedback", cluster="feedback"}[15m])
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 0
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-submit-errors
+      title: Feedback submits are failing
+      condition: B
+      for: 5m
+      labels:
+        project: feedback
+        severity: critical
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '11'
+        summary: >-
+          {{ $values.A.Value | humanizePercentage }} of feedback submits in {{ $labels.env }} answered 5xx in the last
+          15 minutes.
+        description: >-
+          People are losing reports. Check first "Dependency status" and "Slowest operations" on the dashboard: submit
+          needs Turnstile, R2 and the intake queue, but not D1. Then open a failed POST /v1/submit in VictoriaTraces,
+          and compare the start with the last deploy. Fires above 5% and at least 3 failures.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              (sum by (env, cluster) (sum_over_time(feedback_http_response:1m_sum_samples{project="feedback", cluster="feedback", method="POST", path="/v1/submit", status=~"5.."}[15m]))
+              / sum by (env, cluster) (sum_over_time(feedback_http_response:1m_sum_samples{project="feedback", cluster="feedback", method="POST", path="/v1/submit"}[15m])))
+              and on (env, cluster) (sum by (env, cluster) (sum_over_time(feedback_http_response:1m_sum_samples{project="feedback", cluster="feedback", method="POST", path="/v1/submit", status=~"5.."}[15m])) >= 3)
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 0.05
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-errors
+      title: Feedback answers server errors
+      condition: B
+      for: 5m
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '11'
+        summary: >-
+          {{ $values.A.Value | humanizePercentage }} of all feedback requests in {{ $labels.env }} answered 5xx in the
+          last 15 minutes.
+        description: >-
+          Check first which route fails: if the submit alert fires too, start there. Otherwise it is the staff side,
+          which needs D1. An identity provider outage sends staff back to the sign-in page and never answers 5xx. Open
+          a failed request in VictoriaTraces and compare the start with the last deploy. Fires above 5% and at least 3
+          failures.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              (sum by (env, cluster) (sum_over_time(feedback_http_response:1m_sum_samples{project="feedback", cluster="feedback", status=~"5.."}[15m]))
+              / sum by (env, cluster) (sum_over_time(feedback_http_response:1m_sum_samples{project="feedback", cluster="feedback"}[15m])))
+              and on (env, cluster) (sum by (env, cluster) (sum_over_time(feedback_http_response:1m_sum_samples{project="feedback", cluster="feedback", status=~"5.."}[15m])) >= 3)
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 0.05
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-submit-slow
+      title: Feedback submit is slow
+      condition: B
+      for: 15m
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '13'
+        summary: >-
+          Submit p95 in {{ $labels.env }} has been over 500 ms for 15 minutes, now {{ $values.A.Value | printf "%.0f" }}
+          ms.
+        description: >-
+          Check first "Slowest operations" on the dashboard. Turnstile verification and R2 uploads are the usual
+          suspects, and both are outside the Worker: look at cloudflarestatus.com. If no operation is slow, look for a
+          deploy that added work to submit.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 600
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              histogram_quantile(0.95, sum by (env, cluster, vmrange) (sum_over_time(feedback_http_request_duration_bucket:1m_sum_samples{project="feedback", cluster="feedback", method="POST", path="/v1/submit"}[10m])))
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 600
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 500
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-dependency-down
+      title: Feedback dependency is down
+      condition: B
+      for: 10m
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '20'
+        summary: >-
+          Feedback in {{ $labels.env }} cannot reach {{ $labels.dependency }}.
+        description: >-
+          The check of this dependency has failed for 10 minutes. Check first the status page of its provider
+          (cloudflarestatus.com for d1, r2 and queue, the staff sign-in service for issuer). The check does not cover
+          Turnstile. If submits fail too, the submit alert fires as critical.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              min by (env, cluster, dependency) (last_over_time(feedback_dependency_up{project="feedback", cluster="feedback"}[15m]))
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: lt
+                  params:
+                    - 1
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-purge-stopped
+      title: Feedback purge stopped finishing
+      condition: B
+      for: 15m
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '1'
+        summary: >-
+          The {{ $labels.env }} cron still reports its heartbeat, but no purge has finished in the last hour.
+        description: >-
+          Deleted reports stay past their 30 days and ended sessions pile up. Nothing a user sees is wrong yet. Check
+          first the failed cron runs in the Worker logs: the error names the step, D1 or R2. If the request panels are
+          empty too, the purge is fine and the counters no longer reach the gateway. Fires when no purge count arrived
+          for an hour while the heartbeat did.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 3600
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              count by (env, cluster) (last_over_time(feedback_heartbeat{project="feedback", cluster="feedback"}[15m]))
+              unless on (env, cluster) count by (env, cluster) (last_over_time(feedback_purged:1m_sum_samples{project="feedback", cluster="feedback", resource="report"}[1h]))
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 3600
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 0
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []

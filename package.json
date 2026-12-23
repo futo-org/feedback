@@ -1,0 +1,40 @@
+{
+  "name": "feedback",
+  "version": "0.0.1",
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "Feedback service for FUTO and Immich projects",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter feedback-web build && pnpm --filter feedback-server build && pnpm --filter feedback-server seed:bundle",
+    "lint": "eslint --max-warnings 0",
+    "lint:fix": "pnpm lint --fix",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "sync": "pnpm -r sync",
+    "check": "pnpm -r check",
+    "test": "pnpm -r test",
+    "test:browser": "pnpm --filter feedback-e2e test:browser",
+    "validate:projects": "pnpm --filter feedback-server validate:projects"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@typescript/native": "npm:typescript@^7.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-svelte": "^3.12.5",
+    "eslint-plugin-unicorn": "^81.0.2",
+    "globals": "^17.15.0",
+    "jiti": "^2.7.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.0.0",
+    "svelte": "^5.57.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.76.0"
+  }
+}

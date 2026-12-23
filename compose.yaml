@@ -1,0 +1,63 @@
+name: feedback
+
+services:
+  issuer:
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0
+    environment:
+      SERVER_PORT: 9180
+      JSON_CONFIG_PATH: /issuer/config.json
+    ports:
+      - 127.0.0.1:9180:9180
+    volumes:
+      - ./dev/issuer:/issuer:ro
+
+  vmauth:
+    image: victoriametrics/vmauth:v1.158.0
+    profiles: [o11y]
+    command:
+      - -auth.config=/o11y/vmauth.yaml
+    ports:
+      - 127.0.0.1:9181:8427
+    volumes:
+      - ./dev/o11y:/o11y:ro
+
+  victoria-metrics:
+    image: victoriametrics/victoria-metrics:v1.158.0
+    profiles: [o11y]
+    command:
+      - -dedup.minScrapeInterval=20s
+    ports:
+      - 127.0.0.1:9182:8428
+
+  vmagent-serverless:
+    image: victoriametrics/vmagent:v1.158.0
+    profiles: [o11y]
+    command:
+      - -remoteWrite.url=http://victoria-metrics:8428/api/v1/write
+      - -remoteWrite.label=aggregator=vmagent-serverless-local
+      - -streamAggr.config=/o11y/serverless-aggregation.yaml
+    volumes:
+      - ./dev/o11y:/o11y:ro
+
+  victoria-traces:
+    image: victoriametrics/victoria-traces:v0.13.0
+    profiles: [o11y]
+    ports:
+      - 127.0.0.1:9183:10428
+
+  grafana:
+    image: grafana/grafana:13.2.4
+    profiles: [o11y]
+    environment:
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/feedback-overview.json
+    ports:
+      - 127.0.0.1:9184:3000
+    volumes:
+      - ./dev/o11y/grafana:/etc/grafana/provisioning:ro
+      - ./o11y/dashboards:/dashboards:ro

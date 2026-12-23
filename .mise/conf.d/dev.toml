@@ -1,0 +1,54 @@
+[tasks.dev]
+description = "Start everything for local development: mock sign in, D1, the Worker and the web dev server"
+depends = ["dev:prepare"]
+run = [{ tasks = ["dev:server", "dev:web"] }]
+
+[tasks."dev:prepare"]
+description = "Install, start the mock sign in, migrate the local D1 and seed it when it is new"
+run = """
+set -eu
+pnpm install --frozen-lockfile
+mkdir -p web/build
+docker compose up --detach issuer
+state=server/.wrangler/state
+new=true
+if [ -d "$state" ]; then new=false; fi
+if ! CI=true pnpm --filter feedback-server exec wrangler d1 migrations apply feedback --local; then
+  if $new; then rm -rf "$state"; fi
+  exit 1
+fi
+if $new && ! pnpm --filter feedback-server seed; then
+  rm -rf "$state"
+  exit 1
+fi
+"""
+
+[tasks."dev:server"]
+run = "pnpm --filter feedback-server dev --show-interactive-dev-session=false"
+description = "Run the Worker on http://localhost:8790"
+
+[tasks."dev:web"]
+run = "pnpm --filter feedback-web start"
+description = "Run the web dev server on http://localhost:5180"
+
+[tasks."dev:reset"]
+description = "Stop the mock sign in and delete the local D1, R2 and queue data"
+run = """
+set -eu
+for port in 8790 5180; do
+  if curl --silent --output /dev/null "http://localhost:$port/health"; then
+    echo "Port $port is in use. Press Ctrl+C in the terminal that runs mise run dev, then run this again." >&2
+    exit 1
+  fi
+done
+docker compose --profile '*' down
+rm -rf server/.wrangler/state
+"""
+
+[tasks."load:submit"]
+run = "pnpm --filter feedback-server load submit"
+description = "Load test submit locally, or on the stage in BASE_URL, and check that every accepted report is stored"
+
+[tasks."load:mixed"]
+run = "pnpm --filter feedback-server load mixed"
+description = "Load test submit and the read path together, on a copy of the seed:scale database"

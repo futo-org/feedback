@@ -1,0 +1,334 @@
+{
+  "app": "Feedback staff pages: FUTO admins triage the bug reports, feature requests and questions people send about FUTO and Immich projects, and manage the API keys automation uses to read and triage them.",
+  "baseUrl": "http://localhost:5180",
+  "houseRules": "~/.claude/profile/ui-design.md",
+  "actionBar": "[data-page-actions]",
+  "overflow": "More actions",
+  "auth": {
+    "cookie": {
+      "name": "__Host-feedback_access_token",
+      "command": "j=$(mktemp); loc(){ tr -d '\\r' | sed -n 's/^[Ll]ocation: //p'; }; a=$(curl -s -D - -o /dev/null -c $j -b $j http://localhost:8790/v1/auth/login | loc); c=$(curl -s -D - -o /dev/null --data-urlencode username=staff-admin --data-urlencode 'claims={\"email\":\"admin@futo.org\",\"name\":\"Avery Admin\",\"role\":\"feedback-admin\"}' \"$a\" | loc); curl -s -o /dev/null -c $j -b $j \"$c\"; awk '$6==\"__Host-feedback_access_token\"{print $7}' $j | tail -1; rm -f $j"
+    }
+  },
+  "pages": [
+    {
+      "id": "admin-projects",
+      "path": "/admin",
+      "purpose": "See which projects have open reports and go to the reports of one.",
+      "decision": "Which project do I work on?",
+      "tasks": [
+        "Compare how many reports are open per project",
+        "Open the list of a project",
+        "Open the list of all feedback",
+        "Go to settings or sign out"
+      ],
+      "primary": "All feedback",
+      "states": [
+        {
+          "id": "account-menu",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "Account",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Settings"
+        }
+      ]
+    },
+    {
+      "id": "admin-project",
+      "path": "/admin/projects/immich",
+      "purpose": "Work through the open reports of one project, newest first.",
+      "decision": "Which report do I open next?",
+      "tasks": [
+        "Open a report",
+        "Filter by status or category",
+        "Search titles and descriptions",
+        "Go back to the projects"
+      ]
+    },
+    {
+      "id": "admin-feedback",
+      "path": "/admin/feedback",
+      "purpose": "Work through the open reports of every project, newest first, and find a report by project, category, status or words in it.",
+      "decision": "Which report do I open next?",
+      "tasks": [
+        "Open a report",
+        "Filter by status, project or category",
+        "Search titles and descriptions",
+        "Page through older reports"
+      ],
+      "states": [
+        {
+          "id": "filters",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "Filters",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Apply"
+        }
+      ]
+    },
+    {
+      "id": "admin-feedback-no-results",
+      "path": "/admin/feedback?status=any&query=zebra",
+      "purpose": "See that nothing matches the filters and get back to the open reports.",
+      "decision": "Do I change the search or go back to the open reports?",
+      "tasks": ["Change the search", "Show open reports"],
+      "primary": "Show open reports"
+    },
+    {
+      "id": "admin-feedback-any-status",
+      "path": "/admin/feedback?status=any",
+      "purpose": "See open and closed reports together, and tell which are unread and why the others were closed.",
+      "decision": "Which reports has nobody looked at, and how did the others end?",
+      "tasks": ["Find an unread report", "Tell open from closed", "Open a report"]
+    },
+    {
+      "id": "admin-feedback-address",
+      "path": "/admin/feedback?status=any&clientIp=198.51.100.7",
+      "purpose": "See every report sent from one IP address, judge whether they are spam, and delete them all in one go.",
+      "decision": "Are all of these from one sender, and do I delete them all?",
+      "tasks": [
+        "Read through the reports from this address",
+        "Delete all reports from this address",
+        "Go back to all feedback"
+      ],
+      "primary": "More actions",
+      "states": [
+        {
+          "id": "delete-all",
+          "steps": [
+            {
+              "click": {
+                "role": "menuitem",
+                "name": "Delete all from this address",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Delete all"
+        }
+      ]
+    },
+    {
+      "id": "admin-feedback-data",
+      "path": "/admin/feedback?status=any&query=Memories",
+      "steps": [
+        {
+          "follow": "ul[aria-label=Reports] li:has-text('Memories show the wrong year') a"
+        }
+      ],
+      "purpose": "Read one report with the data the app attached, then resolve it with a reason and a comment, or delete it.",
+      "decision": "Is this open or closed, why was it closed, and where is the fix tracked?",
+      "tasks": [
+        "Read the description",
+        "Look at the attached data",
+        "Resolve it with a reason and a comment that links the fix",
+        "Delete the report"
+      ],
+      "primary": "Resolve",
+      "states": [
+        {
+          "id": "resolve",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "Resolve",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Resolve"
+        },
+        {
+          "id": "edit",
+          "steps": [
+            {
+              "click": {
+                "role": "menuitem",
+                "name": "Edit",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Save"
+        },
+        {
+          "id": "delete",
+          "steps": [
+            {
+              "click": {
+                "role": "menuitem",
+                "name": "Delete",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Delete"
+        }
+      ]
+    },
+    {
+      "id": "admin-feedback-attachments",
+      "path": "/admin/feedback?status=any",
+      "steps": [
+        {
+          "follow": "ul[aria-label=Reports] li:has-text('Server crashes during thumbnail generation') a"
+        }
+      ],
+      "purpose": "Read one closed report with the files the reporter attached and the comment that says where it was fixed.",
+      "decision": "Why was this closed, where is the fix, and what do the attached files show?",
+      "tasks": [
+        "Read the description",
+        "Download an attached file",
+        "See why it was closed and open the linked fix",
+        "Reopen it"
+      ]
+    },
+    {
+      "id": "admin-feedback-correction",
+      "path": "/admin/feedback?status=any&query=Hoboken",
+      "steps": [
+        {
+          "follow": "ul[aria-label=Reports] li:has-text('Lower Manhattan shows up as Hoboken') a"
+        }
+      ],
+      "purpose": "Read one correction: what the tool was given, what it returned and what the reporter expected.",
+      "decision": "Is the reporter right, and which tool and build returned the wrong result?",
+      "tasks": [
+        "Compare what was returned with what was expected",
+        "See the input and the tool build",
+        "Resolve it with a reason and a comment"
+      ],
+      "primary": "Resolve"
+    },
+    {
+      "id": "admin-feedback-comments",
+      "path": "/admin/feedback?status=any&query=stalls",
+      "steps": [
+        {
+          "follow": "ul[aria-label=Reports] li:has-text('Upload stalls at 99%') a"
+        }
+      ],
+      "purpose": "Read what staff and automation noted on one report and add a note.",
+      "decision": "What is already known about this report, and what do I add?",
+      "tasks": ["Read the comments in order", "Add a comment", "Delete a comment"],
+      "primary": "Comment",
+      "states": [
+        {
+          "id": "comment",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "Comment",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Comment"
+        }
+      ]
+    },
+    {
+      "id": "admin-feedback-closed",
+      "path": "/admin/feedback?status=closed&closeReason=spam",
+      "steps": [
+        {
+          "follow": "ul[aria-label=Reports] li:has-text('Docs link is broken') a"
+        }
+      ],
+      "purpose": "See at once that a report is closed and why, and reopen it if that was wrong.",
+      "decision": "Why was this closed, and was that right?",
+      "tasks": ["See that it is closed as spam", "Reopen it"]
+    },
+    {
+      "id": "admin-settings",
+      "path": "/admin/settings",
+      "purpose": "See who is signed in, manage the keys automation uses, choose the theme and see which version runs.",
+      "decision": "Which key do I change, and do I need a new one?",
+      "tasks": [
+        "Check the name, email and role of the account",
+        "Create, edit or delete an API key",
+        "Choose a theme",
+        "Find the commit that runs"
+      ],
+      "primary": "New API key",
+      "states": [
+        {
+          "id": "api-key-new",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "New API key",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Create"
+        },
+        {
+          "id": "api-key-edit",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "Edit Triage agent",
+                "exact": true
+              }
+            }
+          ],
+          "primary": "Save"
+        },
+        {
+          "id": "api-key-secret",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "New API key",
+                "exact": true
+              }
+            },
+            {
+              "fill": {
+                "label": "Name",
+                "value": "Review bot"
+              },
+              "within": "dialog"
+            },
+            {
+              "click": {
+                "role": "checkbox",
+                "name": "Read reports",
+                "exact": true
+              },
+              "within": "dialog"
+            },
+            {
+              "click": {
+                "role": "button",
+                "name": "Create",
+                "exact": true
+              },
+              "within": "dialog"
+            }
+          ],
+          "primary": "Copy"
+        }
+      ]
+    }
+  ]
+}

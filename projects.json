@@ -1,0 +1,22 @@
+{
+  "$schema": "./projects.schema.json",
+  "projects": [
+    {
+      "id": "immich",
+      "name": "Immich",
+      "policyUrl": "https://immich.app/privacy-policy",
+      "repository": "immich-app/immich",
+      "kinds": [
+        { "id": "datetime", "name": "Date and time" },
+        { "id": "geocoding", "name": "Reverse geocoding" },
+        { "id": "diagnostics", "name": "Diagnostics" }
+      ]
+    },
+    {
+      "id": "futo-notes",
+      "name": "FUTO Notes",
+      "policyUrl": "https://notes.futo.tech/privacy",
+      "repository": "futo-org/futo-notes"
+    }
+  ]
+}

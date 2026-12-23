@@ -1,0 +1,409 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanaalertrulegroup_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: feedback-intake
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderRef: feedback
+  interval: 1m
+  rules:
+    - uid: feedback-intake-stalled
+      title: Feedback reports are stuck in the intake queue
+      condition: B
+      for: 7m
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '22'
+        summary: >-
+          The oldest report in the {{ $labels.env }} intake queue has waited {{ $values.A.Value | humanizeDuration }}.
+        description: >-
+          Submits still answer 201, but staff see no new reports. Nothing is lost: the queue keeps a report for 14 days.
+          Check first whether the intake queue has a consumer and whether its delivery is paused, then the consumer
+          errors in the Worker logs. Fires above 10 minutes, while a stored report normally takes seconds. The dead-letter
+          lane is not covered, because its reports wait an hour by design.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              max by (env, cluster) (last_over_time(feedback_queue_oldest_message_age_seconds{project="feedback", cluster="feedback", queue="intake"}[15m]))
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 600
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-intake-slow
+      title: Feedback reports are processed late
+      condition: B
+      for: 0s
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '23'
+        summary: >-
+          Reports in {{ $labels.env }} took {{ $values.A.Value | humanizeDuration }} from submit to stored.
+        description: >-
+          Staff see these reports late, but they are stored now. A report normally takes seconds, so over 5 minutes means
+          that the intake queue was behind or that several attempts to store it failed. Check first "Intake messages by
+          outcome" on the dashboard for retries, then "Intake backlog" for more that wait, then the consumer errors in the
+          Worker logs. The alert clears 15 minutes after the last late report.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              histogram_quantile(0.95, sum by (env, cluster, vmrange) (sum_over_time(feedback_intake_delay_bucket:1m_sum_samples{project="feedback", cluster="feedback", queue="intake"}[15m]))) / 1000
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 300
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-dead-letter-lane
+      title: Feedback reports in the dead-letter lane
+      condition: B
+      for: 0s
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '18'
+        summary: >-
+          Reports in {{ $labels.env }} used up the fast retries and are in the dead-letter lane.
+        description: >-
+          The intake consumer could not store these reports in D1. They are retried hourly for four days with a copy in
+          R2, so nothing is lost yet. Check first the consumer errors in the Worker logs, then the state and size of D1.
+          The alert clears 90 minutes after the last dead-letter attempt.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 5400
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              sum by (env, cluster) (sum_over_time(feedback_intake_message:1m_sum_samples{project="feedback", cluster="feedback", queue="dead_letter"}[90m]))
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 5400
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 0
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-dead-letter-stuck
+      title: Feedback reports are not reaching the database
+      condition: B
+      for: 5m
+      labels:
+        project: feedback
+        severity: critical
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '5'
+        summary: >-
+          {{ $values.A.Value | printf "%.0f" }} or more reports in {{ $labels.env }} have been missing from the database
+          for a day.
+        description: >-
+          The R2 bucket has held objects under dead-letter/ for 24 hours, and each is a report nobody can see. The
+          hourly retries stop after four days, then only the copy in R2 is left. Check first the consumer errors in the
+          Worker logs for the reason. A report with an invalid shape is never retried and needs a person to read its
+          object, fix it and store it.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 172800
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              (min by (env, cluster) (min_over_time(feedback_dead_letter_objects{project="feedback", cluster="feedback"}[24h])) > 0)
+              and on (env, cluster) (min by (env, cluster) (last_over_time(feedback_dead_letter_objects{project="feedback", cluster="feedback"}[24h] offset 24h)) > 0)
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 172800
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 0
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-database-size
+      title: Feedback database is filling up
+      condition: B
+      for: 30m
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '21'
+        summary: >-
+          The feedback database in {{ $labels.env }} is at {{ $values.A.Value | humanizePercentage }} of its 10 GB cap.
+        description: >-
+          D1 rejects writes at 10 GB, and then every new report goes to the dead-letter lane. Check first the slope of
+          "Database size" on the dashboard for how long is left, and "Submits by project" for a flood. Then delete or
+          archive old reports, or split the database.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 3600
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              max by (env, cluster) (last_over_time(feedback_database_size_bytes{project="feedback", cluster="feedback"}[1h])) / 10e9
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 3600
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 0.7
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []
+    - uid: feedback-submit-flood
+      title: Feedback gets a flood of reports
+      condition: B
+      for: 5m
+      labels:
+        project: feedback
+        severity: warning
+      annotations:
+        __dashboardUid__: feedback-overview
+        __panelId__: '16'
+        summary: >-
+          {{ $labels.env }} accepted {{ $values.A.Value | humanize }} reports in 15 minutes.
+        description: >-
+          More than one accepted submit per second, which no ordinary day reaches. One address gets at most 75 through in
+          that time, so this is many addresses or an app that submits in a loop. Nothing is broken yet, but every report
+          fills D1 and its files fill R2. Check first "Submits by project" on the dashboard, then the newest reports in
+          /admin for what they have in common. Then block the source and remove what arrived.
+      execErrState: Error
+      noDataState: OK
+      data:
+        - refId: A
+          datasourceUid: VictoriaMetricsFleet
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: A
+            datasource:
+              type: prometheus
+              uid: VictoriaMetricsFleet
+            expr: >-
+              sum by (env, cluster) (sum_over_time(feedback_http_response:1m_sum_samples{project="feedback", cluster="feedback", method="POST", path="/v1/submit", status="201"}[15m]))
+            instant: true
+            range: false
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: B
+          datasourceUid: __expr__
+          queryType: ''
+          relativeTimeRange:
+            from: 900
+            to: 0
+          model:
+            refId: B
+            type: threshold
+            datasource:
+              type: __expr__
+              uid: __expr__
+            expression: A
+            intervalMs: 1000
+            maxDataPoints: 43200
+            conditions:
+              - type: query
+                evaluator:
+                  type: gt
+                  params:
+                    - 900
+                operator:
+                  type: and
+                query:
+                  params:
+                    - A
+                reducer:
+                  type: last
+                  params: []

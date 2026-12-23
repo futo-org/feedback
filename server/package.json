@@ -1,0 +1,43 @@
+{
+  "name": "feedback-server",
+  "version": "0.0.1",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8790",
+    "build": "wrangler deploy --dry-run --outdir ../dist/feedback",
+    "sync": "wrangler types --strict-vars false",
+    "check": "pnpm sync && tsc --noEmit",
+    "test": "vitest run",
+    "test:o11y": "node scripts/o11y-e2e.ts",
+    "seed": "node scripts/seed.ts",
+    "seed:bundle": "node scripts/seed-bundle.ts ../dist/seed",
+    "seed:scale": "node scripts/seed-scale.ts",
+    "dev:scale": "node scripts/dev-scale.ts",
+    "load": "X_LOCAL_OBSERVABILITY=false node scripts/load/run.ts",
+    "measure:rows": "node scripts/measure-rows.ts",
+    "measure:intake": "node scripts/measure-intake.ts",
+    "measure:delete": "node scripts/measure-delete.ts",
+    "measure:purge": "node scripts/measure-purge.ts",
+    "validate:projects": "vitest run src/projects.test.ts"
+  },
+  "dependencies": {
+    "@futo-org/feedback-sdk": "workspace:*",
+    "@immich/kysely-adapter-cloudflare": "^0.1.2",
+    "itty-router": "^5.0.24",
+    "kysely": "^0.29.10",
+    "luxon": "^3.7.2",
+    "openid-client": "^6.9.1",
+    "uuid": "^14.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@types/luxon": "^3.7.6",
+    "@typescript/native": "npm:typescript@^7.1.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}

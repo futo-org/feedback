@@ -1,0 +1,21 @@
+{
+  "name": "feedback-e2e",
+  "version": "0.0.1",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "migrate": "wrangler d1 migrations apply DB --local --config .wrangler/wrangler.json --persist-to .wrangler/state",
+    "worker": "node scripts/prepare.ts && pnpm --filter feedback-web build && pnpm migrate && wrangler dev --config .wrangler/wrangler.json --persist-to .wrangler/state --port $FEEDBACK_BROWSER_PORT",
+    "test:browser": "playwright install chromium && playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@futo-org/feedback-sdk": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@typescript/native": "npm:typescript@^7.1.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "wrangler": "^4.176.0"
+  }
+}

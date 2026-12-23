@@ -1,0 +1,131 @@
+{
+  "app": "Feedback: the public form where people send a bug report, feature request or question about a FUTO or Immich project, without an account.",
+  "baseUrl": "http://localhost:5180",
+  "houseRules": "~/.claude/profile/ui-design.md",
+  "actionBar": "[data-page-actions]",
+  "overflow": "More actions",
+  "pages": [
+    {
+      "id": "form",
+      "path": "/",
+      "purpose": "Send feedback about one project.",
+      "decision": "Which project is this about, and what do I need to tell them?",
+      "tasks": [
+        "Choose the project and category",
+        "Describe the problem",
+        "Attach a screenshot or log",
+        "Leave an email for a reply"
+      ],
+      "primary": "Send feedback",
+      "states": [
+        {
+          "id": "errors",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "Send feedback"
+              }
+            }
+          ],
+          "primary": "Send feedback"
+        }
+      ]
+    },
+    {
+      "id": "form-project",
+      "path": "/?project=immich",
+      "purpose": "Send feedback from a link in a project, with the project already chosen.",
+      "decision": "Is the right project chosen, and what do I need to tell them?",
+      "tasks": ["Check the chosen project", "Describe the problem"],
+      "primary": "Send feedback"
+    },
+    {
+      "id": "form-link",
+      "path": "/#input=rVRNb5wwEP0r1lzjJQa86da3Ko1yyQfq0qrKJfLiAZyAjYxJNory3yuzy6asUuXSE9LMm3l-b2Z4hSd0vbYGREyhc_YBCw8CdNvqogYKj9ooEKCkR69bBAqF9FhZ9wICNkMFFLz2DYKA79IjkUaRACSldST7fXWfsISzMxbfxzxlcZLyZXSdRQ9dqFTYF053fuSHvEZi8Jng1jtZhCBprH3sidNV7SnxNZLO4ZO2Q0-sQaIrYx2qMWHLskcfAQXZdb8mTcAjFjGg0DXSl9a1IOAZN4FaegnidSa_1A3eyDZo-ezlAZq_dDhaJSs8fegwxPFJKzQFhtZeVn34Bl9y3eKt05U2sgEBobVgZ4LFJOYiZSJOgMLtqOEIesISwYKE9bBZY3GUTfkSKFzLx_CSS2urJozo2ioM2UxvsSErkjkLFC6z9ZX02g8KQfBVtFqu0i-z8A8sQcDNHmtNtQcnUfKV81U8j-_QFzt0Znu9n-PUmpGpbgcJPqy9bLuZAbtckDXl4uTgyCXaxhYyNA6IO2uCzovB2Q5PM-l0D28Ueq2wkC4f_TZD0-zmE7wvHEqP6pvfcy7Y2YLF-UQRpXx5BxRaq3Spj3FpzlaCxYLziDEWcBvtfD3ewcjz9kbBYT80PnChqbTBw_EscKtLMi2g-ngJ_vGeILqZ9uYIyudQ_-7Lz_z8JNlzre3giukqZ8TvJQfMB4u363JuTTktNNS6qv-qnuVaVHpowzCmCw2OfCKa_wfR4xhoOGOlxz-XwedFYZ0L_zEKuO2w8Kimef0B",
+      "purpose": "Send a report an app filled in, with its attached data.",
+      "decision": "Is what the app filled in right, and do I want to send my location?",
+      "tasks": ["Check the filled in fields", "Look at the attached data", "Remove the location"],
+      "primary": "Send feedback"
+    },
+    {
+      "id": "form-damaged-link",
+      "path": "/#input=rVRNb5wwEP0r1lzjJQa86da3Ko1yyQfq0qrKJfLiAZyAjYxJNory3yAAAAasUuXSE9LMm3l-b2Z4hSd0vbYGREyhc_YBCw8CdNvqogYKj9ooEKCkR69bBAqF9FhZ9wICNkMFFLz2DYKA79IjkUaRACSldST7fXWfsISzMxbfxzxlcZLyZXSdRQ9dqFTYF053fuSHvEZi8Jng1jtZhCBprH3sidNV7SnxNZLO4ZO2Q0-sQaIrYx2qMWHLskcfAQXZdb8mTcAjFjGg0DXSl9a1IOAZN4FaegnidSa_1A3eyDZo-ezlAZq_dDhaJSs8fegwxPFJKzQFhtZeVn34Bl9y3eKt05U2sgEBobVgZ4LFJOYiZSJOgMLtqOEIesISwYKE9bBZY3GUTfkSKFzLx_CSS2urJozo2ioM2UxvsSErkjkLFC6z9ZX02g8KQfBVtFqu0i-z8A8sQcDNHmtNtQcnUfKV81U8j-_QFzt0Znu9n-PUmpGpbgcJPqy9bLuZAbtckDXl4uTgyCXaxhYyNA6IO2uCzovB2Q5PM-l0D28Ueq2wkC4f_TZD0-zmE7wvHEqP6pvfcy7Y2YLF-UQRpXx5BxRaq3Spj3FpzlaCxYLziDEWcBvtfD3ewcjz9kbBYT80PnChqbTBw_EscKtLMi2g-ngJ_vGeILqZ9uYIyudQ_-7Lz_z8JNlzre3giukqZ8TvJQfMB4u363JuTTktNNS6qv-qnuVaVHpowzCmCw2OfCKa_wfR4xhoOGOlxz-XwedFYZ0L_zEKuO2w8Kimef0B",
+      "purpose": "Send feedback after following a link that could not be read.",
+      "decision": "Can I still send my report?",
+      "tasks": ["See that the link could not be read", "Fill in the form by hand"],
+      "primary": "Send feedback"
+    },
+    {
+      "id": "form-correction",
+      "path": "/?project=immich",
+      "steps": [
+        {
+          "click": {
+            "role": "combobox",
+            "name": "Category"
+          }
+        },
+        {
+          "click": {
+            "role": "option",
+            "name": "Correction",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "combobox",
+            "name": "What to correct"
+          }
+        },
+        {
+          "click": {
+            "role": "option",
+            "name": "Reverse geocoding",
+            "exact": true
+          }
+        }
+      ],
+      "purpose": "Report that a tool returned the wrong result, with what it returned and what was expected.",
+      "decision": "What did the tool get wrong, and what should it have returned?",
+      "tasks": [
+        "Enter the location that was looked up",
+        "Enter what the tool returned",
+        "Enter what was expected",
+        "Say which tool and build returned it"
+      ],
+      "primary": "Send feedback",
+      "states": [
+        {
+          "id": "errors",
+          "steps": [
+            {
+              "click": {
+                "role": "button",
+                "name": "Send feedback"
+              }
+            }
+          ],
+          "primary": "Send feedback"
+        }
+      ]
+    },
+    {
+      "id": "form-correction-link",
+      "path": "/#input=Vc_RSsQwEAXQXwn3OS1pt1rIF4ioL-IHZNOhjdtmSjOxLEv_XSIq-jZcLvcwN3zQlgJH2EZj3fidvMAiLEvwEzQuIQ6wGIk9DyGO0JAgM8HiiXfa1LOLkxNxUaWJ96TyqlxSD3zmC0VoDE4c7O2fI8xzyaJb6C_220Fbd7WBxjmHufg-SKB0Z0zVmva-ahocGiGuWcrO7CRIHgi2M3VvTieNmeP4nVV9V5umPzScl-y-ZM85ynaFxVsMQoN6FSeUoJHKAYsX2tUjbYmu0IUv3Z-vjuP4BA",
+      "purpose": "Send a correction a tool filled in, adding only what was expected.",
+      "decision": "Is what the tool filled in right, and what should the result have been?",
+      "tasks": ["Check the location and the result the tool filled in", "Enter what was expected", "Send it"],
+      "primary": "Send feedback"
+    },
+    {
+      "id": "not-found",
+      "path": "/anything",
+      "purpose": "Recover from a link to a page that does not exist.",
+      "decision": "Where do I go instead?",
+      "tasks": ["Go to the feedback form"],
+      "primary": "Send feedback"
+    }
+  ]
+}

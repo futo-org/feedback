@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+mise.lock
+dist/
+.wrangler/
+worker-configuration.d.ts
+build/
+.svelte-kit/
+deployment/
+test-results/
+playwright-report/

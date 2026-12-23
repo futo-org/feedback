@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Feedback project registry",
+  "description": "The projects that accept feedback. Editors use this schema; server/src/projects.ts validates it and CI runs that check.",
+  "type": "object",
+  "required": ["projects"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/project"
+      }
+    }
+  },
+  "definitions": {
+    "project": {
+      "type": "object",
+      "required": ["id", "name", "policyUrl"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Permanent: the database key. Unique.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,31}$"
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "policyUrl": {
+          "description": "The https address of the privacy policy. The form links to it.",
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "repository": {
+          "description": "The GitHub repository, as owner/name, where staff file issues for reports.",
+          "type": "string",
+          "pattern": "^[a-zA-Z\\d-]+/(?!\\.{1,2}$)[\\w.-]+$"
+        },
+        "kinds": {
+          "description": "The typed report kinds the project accepts. Each needs a definition in packages/sdk/src/kinds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/kind"
+          }
+        }
+      }
+    },
+    "kind": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Permanent: stored with each report. Unique within the project.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,31}$"
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    }
+  }
+}

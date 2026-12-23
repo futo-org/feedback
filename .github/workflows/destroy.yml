@@ -1,0 +1,56 @@
+name: Destroy PR environment
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number whose pr-<N> stage to destroy'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  TG_NON_INTERACTIVE: 'true'
+
+jobs:
+  destroy:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: feedback-dev-pr-${{ github.event.inputs.pr_number || github.event.number }}
+      cancel-in-progress: false
+    env:
+      ENVIRONMENT: dev
+      TF_VAR_stage: pr-${{ github.event.inputs.pr_number || github.event.number }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create placeholder build output for terraform evaluation
+        run: |
+          mkdir -p dist/feedback web/build
+          echo "" > dist/feedback/index.js
+          echo "" > web/build/index.html
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      - name: Empty the attachments bucket
+        working-directory: ${{ github.workspace }}/deployment/modules/cloudflare/workers/feedback
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_TF_DEV_ENV }}
+          TF_VAR_empty_attachments: 'true'
+        run: mise run tg apply -auto-approve -target=terraform_data.empty_attachments
+
+      - name: Destroy All
+        working-directory: ${{ github.workspace }}/deployment
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_TF_DEV_ENV }}
+        run: mise run tf:destroy

@@ -1,0 +1,116 @@
+name: Test
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      - name: Run pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Run sync
+        run: pnpm sync
+        if: ${{ !cancelled() }}
+
+      - name: Run linter
+        run: pnpm lint
+        if: ${{ !cancelled() }}
+
+      - name: Run formatter
+        run: pnpm format
+        if: ${{ !cancelled() }}
+
+      - name: Run tsc
+        run: pnpm check
+        if: ${{ !cancelled() }}
+
+      - name: Run unit tests
+        run: pnpm test
+        if: ${{ !cancelled() }}
+
+      - name: Test the deploy scripts
+        run: ./deployment/scripts/run-tests.sh
+        if: ${{ !cancelled() }}
+
+  browser:
+    name: Browser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      - name: Run pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Run browser tests
+        run: pnpm test:browser
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ failure() }}
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check every module has a committed lock file
+        run: ./deployment/scripts/check-lock-files.sh
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      - name: Check formatting
+        run: mise exec -- tofu fmt -check -recursive deployment
+
+      - name: Validate the module
+        working-directory: deployment/modules/cloudflare/workers/feedback
+        run: |
+          mise exec -- tofu init -backend=false -input=false -lockfile=readonly
+          mise exec -- tofu validate

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feedback local sign in</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 32rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+      }
+      form {
+        margin: 0.5rem 0;
+      }
+      button {
+        width: 100%;
+        padding: 0.75rem;
+        font-size: 1rem;
+        text-align: left;
+        cursor: pointer;
+      }
+      textarea,
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        margin-bottom: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Feedback local sign in</h1>
+
+    <section>
+      <h2>FUTO staff</h2>
+      <form method="post">
+        <input type="hidden" name="username" value="staff-admin" />
+        <input
+          type="hidden"
+          name="claims"
+          value='{"email":"admin@futo.org","name":"Avery Admin","role":"feedback-admin"}'
+        />
+        <button type="submit">Admin</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="username" value="staff-admin-grants" />
+        <input
+          type="hidden"
+          name="claims"
+          value='{"email":"admin.grants@futo.org","name":"Gray Grants","roles":[["other-app"],["feedback-admin"]]}'
+        />
+        <button type="submit">Admin with several grants</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="username" value="staff-admin-flat" />
+        <input
+          type="hidden"
+          name="claims"
+          value='{"email":"admin.flat@futo.org","name":"Finley Flat","role":"feedback-admin","feedback_roles":["feedback-admin"]}'
+        />
+        <button type="submit">Admin with a flat roles claim</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="username" value="staff-no-role" />
+        <input type="hidden" name="claims" value='{"email":"staff@futo.org","name":"Sam Staff","role":"other-app"}' />
+        <button type="submit">Staff without a feedback role (refused)</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="username" value="staff-no-role-grants" />
+        <input
+          type="hidden"
+          name="claims"
+          value='{"email":"staff.grants@futo.org","name":"Morgan Many","roles":[["other-app"],["reports"]]}'
+        />
+        <button type="submit">Staff with several grants, none for feedback (refused)</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="username" value="staff-no-grant" />
+        <input type="hidden" name="claims" value='{"email":"no.grant@futo.org","name":"Noel None"}' />
+        <button type="submit">Staff without a grant (refused)</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Custom</h2>
+      <form method="post">
+        <input type="text" name="username" placeholder="Subject" required />
+        <textarea name="claims" rows="5">
+{"email":"someone@futo.org","name":"Someone","role":"feedback-admin"}</textarea>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+  </body>
+</html>
